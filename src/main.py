@@ -19,6 +19,7 @@ import commands
 import feeds
 from config import settings
 from discord_api import Discord
+from presence import Presence
 from steam_style import SteamStyle
 from storage import Store
 
@@ -120,13 +121,19 @@ async def lifespan(_: Litestar) -> AsyncIterator[None]:
             logger.exception("Registering the commands failed")
 
     store = Store(settings.DATABASE_PATH)
-    feed_task = asyncio.create_task(feeds.run(store, api, discord))
+    tasks = [asyncio.create_task(feeds.run(store, api, discord))]
+    presence = Presence(settings.DISCORD_BOT_TOKEN) if settings.DISCORD_BOT_TOKEN else None
+    if presence:
+        tasks.append(asyncio.create_task(presence.run()))
     try:
         yield
     finally:
-        feed_task.cancel()
-        with suppress(asyncio.CancelledError):
-            await feed_task
+        if presence:
+            await presence.close()
+        for task in tasks:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
         await api.client.aclose()
         await discord.client.aclose()
 

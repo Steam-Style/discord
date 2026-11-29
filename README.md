@@ -41,7 +41,7 @@ cd discord
 docker compose up -d
 ```
 
-Put the settings below in `.env` first. The bot listens on port 8000 inside its network, so put it behind a proxy with HTTPS, since Discord only sends commands to a public HTTPS address. On start it registers its commands, which can take a few minutes to show up in Discord.
+Put the settings below in `.env` first. The bot listens on port 8000 inside its network, so put it behind a proxy with HTTPS, since Discord only sends commands to a public HTTPS address. On start it registers its commands, which can take a few minutes to show up in Discord. It also keeps a gateway connection open, only so Discord shows it as online, since commands and feed posts both go over HTTP.
 
 To run it without Docker, add `DATABASE_PATH=discord.sqlite3` to `.env` and run:
 
