@@ -1,0 +1,35 @@
+services:
+  discord:
+    build: .
+    container_name: "steam-style-discord"
+    environment:
+      - DISCORD_APPLICATION_ID=${DISCORD_APPLICATION_ID:?}
+      - DISCORD_PUBLIC_KEY=${DISCORD_PUBLIC_KEY:?}
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN:?}
+      - NEW_ITEMS_CHANNEL_ID=${NEW_ITEMS_CHANNEL_ID:-}
+      - EVENT_ITEMS_CHANNEL_ID=${EVENT_ITEMS_CHANNEL_ID:-}
+      - FREE_ITEMS_CHANNEL_ID=${FREE_ITEMS_CHANNEL_ID:-}
+      - API_URL=${API_URL:-https://api.steam.style}
+      - SITE_URL=${SITE_URL:-https://steam.style}
+      - MALLOC_ARENA_MAX=2
+    expose:
+      - "8000"
+    mem_limit: 256m
+    healthcheck:
+      test: [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    volumes:
+      - discord_data:/data
+
+volumes:
+  discord_data:

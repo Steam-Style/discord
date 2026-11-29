@@ -1,0 +1,19 @@
+[project]
+name = "steam-style-discord"
+version = "0.1.0"
+description = "Discord bot for Steam Style"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "uvicorn>=0.44.0",
+    "litestar>=2.21.1",
+    "pydantic-settings>=2.13.1",
+    "httpx>=0.28.1",
+    "pillow>=12.0.0",
+    "cryptography>=46.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.16.3",
+]
