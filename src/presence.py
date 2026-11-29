@@ -29,8 +29,9 @@ for name in ("discord.client", "discord.state"):
 
 class Presence:
     """
-    A gateway connection that only says the bot is online and watching the Points Shop. discord.py keeps it alive,
-    reconnecting and resuming on its own.
+    A gateway connection that only says the bot is online, with a custom status. Discord's member list leaves the verb
+    out of a "watching" activity, while a custom status shows exactly as written. discord.py keeps the connection
+    alive, reconnecting and resuming on its own.
     """
 
     def __init__(self, token: str) -> None:
@@ -38,7 +39,7 @@ class Presence:
         self.client = discord.Client(
             intents=discord.Intents.none(),
             status=discord.Status.online,
-            activity=discord.Activity(type=discord.ActivityType.watching, name="the Points Shop"),
+            activity=discord.CustomActivity("Watching the Points Shop"),
             max_messages=None,
             member_cache_flags=discord.MemberCacheFlags.none(),
             chunk_guilds_at_startup=False,
