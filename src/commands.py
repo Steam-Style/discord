@@ -116,7 +116,8 @@ class Cooldown:
             return False
         recent.append(current)
         if len(self.recent) > 10000:
-            self.recent = defaultdict(deque, {key: value for key, value in self.recent.items() if value})
+            active = {key: value for key, value in self.recent.items() if value and current - value[-1] <= self.seconds}
+            self.recent = defaultdict(deque, active)
         return True
 
 
@@ -207,7 +208,8 @@ async def show_item(api: SteamStyle, value: str) -> dict[str, Any]:
         return text_reply("No item found for that.")
 
     app = item.get("app") or {}
-    if app.get("id") is not None and await api.count([("app_id", app["id"]), ("adult", True)]) > 0:
+    adult = [("app_id", app.get("id")), ("adult", True), ("include_unavailable", True)]
+    if app.get("id") is not None and await api.count(adult) > 0:
         return text_reply("That item is from a game Steam marks as adult, so it isn't shown here.")
 
     details = item["item"]

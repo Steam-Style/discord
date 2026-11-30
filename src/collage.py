@@ -39,7 +39,7 @@ async def build(client: httpx.AsyncClient, urls: list[str]) -> bytes | None:
             try:
                 response = await client.get(url, timeout=30)
                 response.raise_for_status()
-            except httpx.HTTPError:
+            except (httpx.HTTPError, httpx.InvalidURL):
                 logger.warning("Could not download %s", url)
                 return None
             return response.content
@@ -61,7 +61,7 @@ def compose(pictures: list[bytes], more: int) -> bytes | None:
             image = Image.open(io.BytesIO(picture))
             image.seek(0)
             images.append(image.convert("RGBA"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
             logger.warning("Could not read a picture")
     if not images:
         return None

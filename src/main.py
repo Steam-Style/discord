@@ -5,6 +5,7 @@ The Steam Style Discord bot: slash commands answered over HTTP, and feeds of new
 import asyncio
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from functools import cache
@@ -27,7 +28,9 @@ PING, APPLICATION_COMMAND = 1, 2
 PONG, DEFERRED_REPLY = 1, 5
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(asctime)s - %(name)s - %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
+MAX_REQUEST_AGE_SECONDS = 300
 
 api = SteamStyle(settings.API_URL)
 discord = Discord(settings.DISCORD_API_URL, settings.DISCORD_BOT_TOKEN, settings.DISCORD_APPLICATION_ID)
@@ -48,7 +51,8 @@ def public_key() -> Ed25519PublicKey | None:
 
 def is_from_discord(request: Request, body: bytes) -> bool:
     """
-    Whether a request was signed by Discord. Discord sends unsigned requests on purpose to check that they're refused.
+    Whether a request was signed by Discord recently. Discord sends unsigned requests on purpose to check that they're
+    refused, and old ones are refused too so a copied request can't be sent again later.
     """
     key = public_key()
     signature = request.headers.get("X-Signature-Ed25519", "")
@@ -57,9 +61,9 @@ def is_from_discord(request: Request, body: bytes) -> bool:
         return False
     try:
         key.verify(bytes.fromhex(signature), timestamp.encode() + body)
+        return abs(time.time() - int(timestamp)) <= MAX_REQUEST_AGE_SECONDS
     except (ValueError, InvalidSignature):
         return False
-    return True
 
 
 @get("/", include_in_schema=False)
