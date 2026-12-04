@@ -68,20 +68,30 @@ def feeds_for(item: dict[str, Any]) -> list[str]:
     return feeds
 
 
+def released_at(timestamps: dict[str, Any]) -> datetime | None:
+    """
+    About when an item came out: the latest of when it goes on sale, was created and was last changed. Developers
+    often upload items privately weeks before releasing them, and Steam changes an item when it goes public, so the
+    creation time alone would make most new items look old.
+    """
+    times = [
+        datetime.fromisoformat(value)
+        for key in ("available_at", "created_at", "updated_at")
+        if (value := timestamps.get(key))
+    ]
+    return max(times, default=None)
+
+
 def announceable(item: dict[str, Any], now_time: datetime) -> bool:
     """
-    Whether to announce an item: shown on the site, not from an adult game, still sold, and released lately. Steam
-    can create items weeks before releasing them, so the release time counts when there is one.
+    Whether to announce an item: shown on the site, not from an adult game, still sold, and released lately. Only items
+    Steam Style found recently get here, so an old item that was only just found stays out because its times are old.
     """
     details = item["item"]
     if details.get("category") not in CATEGORIES or not details.get("available", True) or is_adult(item):
         return False
-    timestamps = item.get("timestamps") or {}
-    released = timestamps.get("available_at") or timestamps.get("created_at")
-    if released is None:
-        return True
-    released_at = datetime.fromisoformat(released)
-    return now_time - released_at <= timedelta(days=settings.ANNOUNCE_WITHIN_DAYS)
+    released = released_at(item.get("timestamps") or {})
+    return released is None or now_time - released <= timedelta(days=settings.ANNOUNCE_WITHIN_DAYS)
 
 
 async def run(store: Store, api: SteamStyle, discord: Discord) -> None:
