@@ -205,7 +205,7 @@ async def games_message(
 ) -> tuple[dict[str, Any], list[tuple[str, bytes, str]]]:
     """
     A message with one embed per game, each with a picture of its new items. Past 10 games, the last embed lists the
-    rest by name.
+    rest by name. The pictures are made one at a time, since the bot has little memory.
     """
     games: dict[int | None, list[dict[str, Any]]] = {}
     for item in items:
@@ -213,9 +213,9 @@ async def games_message(
 
     groups = sorted(games.values(), key=len, reverse=True)
     shown = groups if len(groups) <= MAX_EMBEDS else groups[: MAX_EMBEDS - 1]
-    pictures = await asyncio.gather(*(
-        collage.build(downloads, [url for item in group if (url := image_url(item))]) for group in shown
-    ))
+    pictures = [
+        await collage.build(downloads, [url for item in group if (url := image_url(item))]) for group in shown
+    ]
 
     embeds: list[dict[str, Any]] = []
     files: list[tuple[str, bytes, str]] = []

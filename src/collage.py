@@ -53,21 +53,24 @@ async def build(client: httpx.AsyncClient, urls: list[str]) -> bytes | None:
 
 def compose(pictures: list[bytes], more: int) -> bytes | None:
     """
-    Lays the pictures out in a grid of equal tiles shaped like most of them, centring the last row.
+    Lays the pictures out in a grid of equal tiles shaped like most of them, centring the last row. Only their sizes
+    are read first. Then each is decoded at about the size it's shown and pasted in turn, so the bot's small memory
+    never holds more than one full picture.
     """
-    images: list[Image.Image] = []
+    readable: list[bytes] = []
+    sizes: list[tuple[int, int]] = []
     for picture in pictures:
         try:
-            image = Image.open(io.BytesIO(picture))
-            image.seek(0)
-            images.append(image.convert("RGBA"))
+            with Image.open(io.BytesIO(picture)) as image:
+                sizes.append(image.size)
+            readable.append(picture)
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
             logger.warning("Could not read a picture")
-    if not images:
+    if not readable:
         return None
 
-    tiles = len(images) + (1 if more else 0)
-    aspect = min(max(median(image.width / image.height for image in images), MIN_ASPECT), MAX_ASPECT)
+    tiles = len(readable) + (1 if more else 0)
+    aspect = min(max(median(width / height for width, height in sizes), MIN_ASPECT), MAX_ASPECT)
     columns = _columns(tiles, wide=aspect >= WIDE)
     tile_width = (WIDTH - GAP * (columns + 1)) // columns
     tile_height = round(tile_width / aspect)
@@ -82,13 +85,11 @@ def compose(pictures: list[bytes], more: int) -> bytes | None:
         top = GAP + row * (tile_height + GAP)
         draw.rounded_rectangle((left, top, left + tile_width - 1, top + tile_height - 1), RADIUS, fill=TILE)
 
-        if index < len(images):
-            image = images[index]
-            scale = min(tile_width / image.width, tile_height / image.height, MAX_UPSCALE)
-            size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
-            fitted = image.resize(size, Image.Resampling.LANCZOS)
-            position = (left + (tile_width - size[0]) // 2, top + (tile_height - size[1]) // 2)
-            canvas.paste(fitted, position, fitted)
+        if index < len(readable):
+            fitted = _fitted(readable[index], tile_width, tile_height)
+            if fitted is not None:
+                position = (left + (tile_width - fitted.width) // 2, top + (tile_height - fitted.height) // 2)
+                canvas.paste(fitted, position, fitted)
         else:
             font = ImageFont.load_default(size=max(16, tile_height // 4))
             draw.text(
@@ -97,6 +98,22 @@ def compose(pictures: list[bytes], more: int) -> bytes | None:
     output = io.BytesIO()
     canvas.save(output, "JPEG", quality=85, optimize=True)
     return output.getvalue()
+
+
+def _fitted(picture: bytes, width: int, height: int) -> Image.Image | None:
+    """
+    A picture scaled to fit a tile. JPEGs are decoded at a fraction of their size when that's still big enough.
+    """
+    try:
+        with Image.open(io.BytesIO(picture)) as image:
+            image.seek(0)
+            scale = min(width / image.width, height / image.height, MAX_UPSCALE)
+            size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+            image.draft("RGB", size)
+            return image.convert("RGBA").resize(size, Image.Resampling.LANCZOS)
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        logger.warning("Could not read a picture")
+        return None
 
 
 def _columns(tiles: int, *, wide: bool) -> int:
